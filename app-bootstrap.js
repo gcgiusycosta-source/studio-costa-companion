@@ -1,5 +1,6 @@
 function renderAll(){
   renderHome();
+  renderCompanionAssistant();
   renderScadenze();
   renderHearings();
   renderAgenda();
@@ -10,7 +11,6 @@ function renderAll(){
   renderPlugins();
   renderPrivacy();
   updatePendingIndicator();
-  if(typeof Studio!=='undefined'&&Studio.ready)Studio.render();
 }
 
 function bindChecklistNavigation(){
@@ -24,6 +24,7 @@ function bindChecklistNavigation(){
 }
 async function boot(){
   bindChecklistNavigation();
+  initializeCompanionAssistant();
   CompanionAccess.initialize();
   const state=await CompanionVault.inspect();
   // Se il vecchio archivio era cifrato, è conservato separatamente: nessun PIN o password.
@@ -34,6 +35,7 @@ async function boot(){
   else await CompanionVault.openAutomatically();
   await CompanionAccess.unlockAccess();
   await bootUnlocked();
+  await Costa365.start();
 }
 const companionFileInput=$("companionFile");
 if(companionFileInput){

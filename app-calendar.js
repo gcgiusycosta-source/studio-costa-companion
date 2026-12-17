@@ -6,7 +6,7 @@ function eventCard(event){
   const linked=event.practice_id&&practiceById(event.practice_id);
   const dateText=event.event_date?`${fmtWeekday(event.event_date)} ${fmtDate(event.event_date)}`:"Data non indicata";
   const overdue=(event.event_date||"")<plannerLocalToday()&&["TASK","DEADLINE"].includes(String(event.source_type||"").toUpperCase());
-  const hearingAction=event.source_type==="HEARING"
+  const hearingAction=event.source_type==="HEARING"&&event.source_id!=null
     ?`<button class="secondary-button compact-action" data-hearing-manage="${escapeHtml(event.source_id||"")}">Esito / rinvio</button>`:"";
   return `<article class="event ${escapeHtml(eventKind(event))}">
     <div class="event-date-row"><span class="event-date">${escapeHtml(dateText)}</span><span class="event-category">${escapeHtml(eventKind(event))}</span></div>
@@ -188,6 +188,7 @@ function homeChecklistRows(day, days) {
   }
   const deadlineIds = new Set((snapshot?.deadlines || []).map(t => String(t.source_id ?? t.task_id ?? t.id ?? t.uid)));
   const targets = plannerTargetMap();
+  const lookup = calendarLookup();
   const deadlines = new Map((snapshot?.scadenze?.deadline_rows || []).map(r => [String(r.task_id), r]));
   const seen = new Set();
   const taskRows = [...(snapshot?.tasks || []), ...(snapshot?.deadlines || []), ...(snapshot?.events || []).filter(t => t.source_type === 'TASK' || t.source_type === 'DEADLINE')];
@@ -199,13 +200,13 @@ function homeChecklistRows(day, days) {
     const target = targets.get(String(id));
     const legacyDeadline = task.legal_deadline || /SCADENZA|DEADLINE/i.test(task.category || task.source_type || '') || deadlineIds.has(String(id));
     const due = task.due_date ?? target?.due_date ?? deadlines.get(String(id))?.due_date ?? task.deadline_date ?? (legacyDeadline ? task.event_date : '');
-    const event = normalizeCalendarItem(task, task.source_type || 'TASK');
+    const event = normalizeCalendarItem(task, task.source_type || 'TASK', lookup);
     add(due, event.status, event.title, event.start_time, event.practice_id, event.notes, 'Attività del gestionale');
   }
   for (const target of targets.values()) {
     const id = String(target.task_id);
     if (seen.has(id) || !target.due_date) continue;
-    const event = normalizeCalendarItem(target, 'TASK');
+    const event = normalizeCalendarItem(target, 'TASK', lookup);
     add(target.due_date, event.status, target.title, target.target_time, target.practice_id, '', 'Attività del gestionale');
     seen.add(id);
   }
@@ -292,7 +293,7 @@ function renderHome(){
       <button data-open-view="agendaView"><span>Appuntamenti</span><b>${stats.appointments}</b><i>7 giorni</i></button>
     </section>
 
-    <section class="v19-dayplan"><div class="executive-section-head"><span>LA GIORNATA · OGGI</span><button data-open-view="plannerView">Apri Planner ›</button></div>
+    <section class="v19-dayplan"><div class="executive-section-head"><span>LA GIORNATA · OGGI</span><button data-open-view="plannerView">Apri Agenda ›</button></div>
       ${companionDayRows(today,all).length?companionDayRows(today,all).map(row=>`<button data-open-view="plannerView" class="v19-dayplan-task"><span>${escapeHtml(row.start_time?row.start_time+(row.end_time?'–'+row.end_time:''):'Senza orario')}</span><strong>${escapeHtml(row.title)}</strong></button>`).join(''):'<p class="v19-dayplan-empty">Nessun impegno per oggi.</p>'}
     </section>
 
@@ -313,6 +314,8 @@ function renderHome(){
     <section class="executive-shortcuts">
       <div class="executive-section-head"><span>ACCESSO RAPIDO</span></div>
       <div class="executive-shortcut-grid">
+        <button data-open-view="assistantView" class="assistant-shortcut"><span>✦</span><b>Assistente</b><small>Attività utili</small></button>
+        <button data-open-view="scadenzeView"><span>${iconClock}</span><b>Scadenze</b><small>Termini registrati</small></button>
         <button data-open-view="practicesView"><span>${iconFolder}</span><b>Pratiche</b><small>Fascicoli</small></button>
         <button data-open-tool="codes"><span>${iconLaw}</span><b>Banca</b><small>Giuridica</small></button>
         <button data-open-tool="terms"><span>${iconClock}</span><b>Termini</b><small>Calcolo rapido</small></button>

@@ -129,6 +129,10 @@ async function reconcilePendingActions(candidate){
     if(["complete_checklist_item","reopen_checklist_item"].includes(action.action_type))applied=checklist.get(String(action.checklist_item_id))===String(action.new_status||"");
     else if(["hearing_checklist_status","complete_hearing_checklist_item","reopen_hearing_checklist_item"].includes(action.action_type))applied=hearingChecklist.get(String(action.hearing_checklist_item_id||action.target_id))===String(action.new_status||"");
     else if(["task_status","complete_task","reopen_task"].includes(action.action_type))applied=tasks.get(String(action.task_id||action.target_id))===String(action.new_status||"");
+    else if(action.action_type==='deadline_planning_time'){
+      applied=(candidate.tasks||[]).some(t=>String(t.source_id??t.id)===String(action.task_id)
+        && t.due_date===action.due_date && t.planning_override===action.target_time);
+    }
     else if(action.action_type==='planner_target_time'){
       const t=(candidate.plannerTaskTargets||[]).find(x=>String(x.task_id)===String(action.task_id||action.target_id));
       // A date-only task may legitimately have no row after clearing its time.

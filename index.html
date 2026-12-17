@@ -1,24 +1,46 @@
 <!doctype html>
 <html lang="it">
 <head>
+  <meta name="referrer" content="no-referrer">
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#f3f5f3">
+  <meta name="theme-color" content="#f5f3ee">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <meta name="apple-mobile-web-app-title" content="Studio Costa">
-  <link rel="manifest" href="manifest.json?v=21.0.0">
-  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=21.0.0">
-  <link rel="stylesheet" href="styles-foundation.css?v=21.0.0">
-  <link rel="stylesheet" href="styles-legacy.css?v=21.0.0">
-  <link rel="stylesheet" href="styles.css?v=21.0.0">
-  <title>Studio Costa · Companion Studio</title>
-  <link rel="stylesheet" href="studio.css?v=21.0.0">
+  <meta name="apple-mobile-web-app-title" content="Studio Legale Costa">
+  <link rel="manifest" href="manifest.json?v=studiocosta-2027-companion">
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=studiocosta-2027-companion">
+  <link rel="stylesheet" href="styles-foundation.css?v=studiocosta-2027-companion">
+  <link rel="stylesheet" href="styles-legacy.css?v=studiocosta-2027-companion">
+  <link rel="stylesheet" href="styles.css?v=studiocosta-2027-companion">
+  <title>Studio Legale Costa</title>
 </head>
-<body id="studioBody">
+<body>
+<dialog id="msPanel" aria-label="Microsoft 365" style="border:0;border-radius:20px;padding:20px;width:min(94vw,640px);max-height:85dvh;color:#172e3b;background:#fffcf8;overflow:auto">
+<button type="button" id="msClose" style="float:right">Chiudi</button>
+<h2>Microsoft 365</h2>
+<p>Usa il profilo professionale personale. L’agenda è in sola lettura. I dati dei fascicoli restano separati.</p>
+<label>ID applicazione (client)<input id="msClient" autocomplete="off" placeholder="ID fornito dallo studio" style="width:100%"></label>
+<p><label><input id="msDrive" type="checkbox" style="width:auto"> Includi indice cifrato OneDrive</label></p>
+<button id="msLogin">Accedi con Microsoft</button>
+<button id="msLogout">Scollega</button>
+<p id="msStatus" role="status">Attiva prima Outlook sul PC. Salva le modifiche locali prima di accedere.</p>
+<select id="msCalendar" aria-label="Calendario Outlook" style="max-width:100%"></select>
+<button id="msRefresh">Aggiorna</button>
+<section id="msFiles" hidden>
+<h3>Pratiche autorizzate</h3>
+<label>Chiave di abbinamento dal PC<input type="password" id="msKey" autocomplete="off" placeholder="Inserisci la chiave e premi Aggiorna"></label>
+<p id="msDriveAt"></p>
+<input type="search" id="msFilter" placeholder="Cerca per assistito o numero" aria-label="Cerca pratica">
+<div id="msIndex" style="max-height:28vh;overflow:auto"></div>
+</section>
+<h3>Prossimi impegni · ora di Roma</h3>
+<div id="msResults"></div>
+</dialog>
+
   <section id="accessPinScreen" class="screen hidden" aria-label="PIN di accesso">
     <div class="login-card">
-      <div class="brand">GC</div><h1>Companion protetta</h1>
+      <div class="brand">GC</div><h1>Studio Legale Costa</h1>
       <p>Inserisci il PIN personale di 4 cifre.</p>
       <input id="accessPinInput" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" placeholder="PIN" aria-label="PIN di accesso">
       <button id="accessPinUnlock" type="button">Sblocca</button>
@@ -38,14 +60,14 @@
   <section id="pairScreen" class="screen hidden">
     <div class="login-card">
       <div class="brand">GC</div>
-      <div class="eyebrow dark">STUDIO LEGALE COSTA · COMPANION V21.0.0</div>
+      <div class="eyebrow dark">STUDIO LEGALE COSTA · COMPANION</div>
       <h1>Importa aggiornamento</h1>
       <p>Seleziona il file <strong>StudioCostaMobile.scmobile</strong> generato dal gestionale. Nessuna password richiesta. Usa un file nel formato attuale SCM0; i vecchi file cifrati SCM1 devono essere riesportati dal gestionale.</p>
       <input id="companionFile" class="file-input-native" type="file" aria-label="Seleziona file .scmobile">
       <label for="companionFile" id="companionFilePicker" class="file-picker-button" role="button" tabindex="0">Seleziona file .scmobile</label>
       <div id="companionFileName" class="file-selected-name">Nessun file selezionato</div>
       <button id="companionImportButton" disabled>Importa aggiornamento</button>
-      <button id="importBackButton" class="secondary-button" type="button">Torna alla Companion</button>
+      <button id="importBackButton" class="secondary-button" type="button">Torna allo studio</button>
       <div id="pairError" class="error"></div>
       <p id="pairLegacyNotice" class="muted hidden" role="status">È stato rilevato un vecchio archivio cifrato, conservato senza modifiche. Non è leggibile automaticamente. Per ritrovare pratiche e appuntamenti, importa un nuovo file .scmobile dal gestionale. Le eventuali attività registrate solo nel vecchio archivio non compariranno qui.</p>
     </div>
@@ -54,9 +76,10 @@
   <section id="emptyScreen" class="screen hidden">
     <div class="login-card">
       <div class="brand">GC</div>
-      <div class="eyebrow dark">COMPANION V21.0.0 · PIN ATTIVO</div>
+      <div class="eyebrow dark">COMPANION · PIN ATTIVO</div>
       <h1>Nessun archivio locale</h1>
       <p>Esporta dal gestionale il file StudioCostaMobile.scmobile, trasferiscilo in modo riservato su iPhone e importalo qui. Per consultarlo usa sempre la stessa icona sulla schermata Home.</p>
+      <button data-ms-open>Apri Microsoft 365</button>
       <button id="emptyImportButton" class="secondary-button">Importa file .scmobile</button>
       <p id="emptyLegacyNotice" class="muted hidden" role="status">Il vecchio archivio cifrato è stato conservato intatto, in uno spazio separato. Per visualizzare nuovamente pratiche e appuntamenti, importa un file .scmobile recente dal gestionale. Le attività presenti esclusivamente nel vecchio archivio non sono accessibili automaticamente.</p>
     </div>
@@ -72,33 +95,31 @@
       <div class="brand-lockup brand-lockup-redesigned">
         <div class="header-logo image-logo" aria-hidden="true"></div>
         <div class="brand-copy">
-          <div class="brand-person">AVV. GIUSY COSTA</div>
-          <div class="brand-studio">Studio Legale Costa</div>
           <h1 id="pageTitle">Home</h1>
         </div>
       </div>
       <div class="header-actions compact-actions">
-        <span id="networkStatus" class="network-status" role="status" aria-live="polite">Offline</span><span class="companion-version-label">v21.0.0</span>
+        <span id="networkStatus" class="network-status" role="status" aria-live="polite">Offline</span>
         <div class="sync-pill" id="headerSync">—</div>
         <button id="settingsButton" class="icon-button" aria-label="Sincronizzazione e privacy">⋯</button>
       </div>
     </header>
 
-    <div class="syncbar">
+    <div class="syncbar"><button data-ms-open class="text-button">Microsoft 365</button>
       <span id="syncStatus">Ultima sincronizzazione: —</span>
       <button id="quickExportActions" class="text-button">0 modifiche</button>
     </div>
 
 
 
-    <!-- V21.0.0: unico menu, orizzontale in alto su tablet e in basso su telefono. -->
+    <!-- Vstudiocosta-2026: unico menu, orizzontale in alto su tablet e in basso su telefono. -->
+    <!-- Un solo menu operativo; scadenze e strumenti restano accessibili dalla Home. -->
     <nav class="bottom-nav companion-bottom-nav five-nav v19-nav" aria-label="Navigazione principale">
       <button data-target="homeView" class="active" aria-current="page"><span class="nav-svg" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M4 10.5L12 4l8 6.5"/><path d="M6.5 9.5V20h11V9.5"/><path d="M10 20v-5.5h4V20"/></svg></span><em>Home</em></button>
-      <button data-target="hearingsView"><span class="nav-svg" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M12 4v15"/><path d="M7 7h10"/><path d="M5 7c0 3-2 5-2 5h6c0 0-2-2-2-5"/><path d="M19 7c0 3-2 5-2 5h6c0 0-2-2-2-5"/><path d="M8 20h8"/></svg></span><em>Udienze</em></button>
-      <button data-target="plannerView"><span class="nav-svg" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 4v3M16 4v3M4 10h16M8 14h8M8 17h5"/></svg></span><em>Planner</em></button>
-      <button data-target="scadenzeView"><span class="nav-svg" aria-hidden="true">◷</span><em>Scadenze</em></button>
+      <button data-target="plannerView"><span class="nav-svg" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 4v3M16 4v3M4 10h16M8 14h8"/></svg></span><em>Agenda</em></button>
+      <button data-target="hearingsView"><span class="nav-svg" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M12 4v15M7 7h10M5 7c0 3-2 5-2 5h6s-2-2-2-5M19 7c0 3-2 5-2 5h6s-2-2-2-5M8 20h8"/></svg></span><em>Udienze</em></button>
       <button data-target="practicesView"><span class="nav-svg" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H10l1.7 2H17.5A2.5 2.5 0 0 1 20 9.5v8A2.5 2.5 0 0 1 17.5 20h-11A2.5 2.5 0 0 1 4 17.5v-10Z"/><path d="M4 9h16"/></svg></span><em>Pratiche</em></button>
-      <button data-target="toolsView"><span class="nav-svg" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M12 3l1.6 3.9L17.5 8.5l-3.1 2.5.9 4-3.3-2-3.3 2 .9-4L6.5 8.5l3.9-1.6L12 3Z"/><path d="M20.1 15.5l.8 1.9 1.9.8-1.9.8-.8 1.9-.8-1.9-1.9-.8 1.9-.8.8-1.9Z"/></svg></span><em>Strumenti</em></button>
+      <button data-target="assistantView" aria-label="Assistente Digitale"><span class="nav-svg" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8"/><path d="M12 7l1.2 3.8L17 12l-3.8 1.2L12 17l-1.2-3.8L7 12l3.8-1.2L12 7Z"/></svg></span><em>Assistente</em></button>
     </nav>
 
     <p id="offlineWarning" class="muted hidden" role="status" aria-live="polite"></p>
@@ -157,12 +178,30 @@
 
       <section id="plannerView" class="view hidden">
         <div class="v19-planner-head">
-          <div class="view-kicker">STUDIO COSTA · ORGANIZZAZIONE</div><h2>Il mio Planner</h2>
+          <div class="view-kicker">STUDIO COSTA · ORGANIZZAZIONE</div><h2>La mia agenda</h2>
           <p>Udienze, lavoro e impegni personali in ordine di orario.</p>
           <div class="v19-planner-date"><button id="plannerPrev" aria-label="Giorno precedente">‹</button><span class="companion-date-picker"><span id="plannerDateText" aria-hidden="true"></span><input type="date" id="plannerDate" aria-label="Data Planner"></span><button id="plannerNext" aria-label="Giorno successivo">›</button><button id="plannerToday">Oggi</button></div>
           <strong id="plannerPeriodLabel"></strong>
         </div>
         <div id="plannerContent"></div>
+      </section>
+
+
+      <section id="assistantView" class="view hidden" aria-label="Assistente Digitale dello Studio Costa">
+        <div class="assistant-companion-head">
+          <span class="assistant-companion-kicker">STUDIO LEGALE COSTA · ASSISTENTE DIGITALE</span>
+          <h2>Le attività che contano.</h2>
+          <p>Consultazione delle attività registrate nell’unica Agenda del gestionale. Nessuna scadenza viene creata o modificata qui.</p>
+          <p id="assistantSnapshotAt" class="assistant-companion-stamp"></p>
+        </div>
+        <div id="assistantModes" class="assistant-companion-modes" role="group" aria-label="Consulta l'assistente">
+          <button type="button" data-assistant-mode="oggi" class="active" aria-pressed="true">Da fare</button>
+          <button type="button" data-assistant-mode="udienze" aria-pressed="false">Udienze</button>
+          <button type="button" data-assistant-mode="memorie" aria-pressed="false">Memorie</button>
+          <button type="button" data-assistant-mode="liquidazioni" aria-pressed="false">Liquidazioni</button>
+        </div>
+        <div id="assistantCompanionResults" class="assistant-companion-results" aria-live="polite"></div>
+        <p class="assistant-companion-footer">La fonte dell’agenda è indicata sopra. Outlook mostra solo titoli generici. Le operazioni eseguite su iPhone o iPad devono essere riportate al gestionale con la sincronizzazione controllata già prevista.</p>
       </section>
 
       <section id="scadenzeView" class="view hidden">
@@ -250,7 +289,7 @@
         <section id="taxesTool" class="plugin-tool hidden">
           <div class="tool-card">
             <h3>Tributi locali</h3>
-            <p class="muted">Decadenza dell'accertamento, riscossione ed eventuale prescrizione secondo il medesimo motore della versione desktop V21.0.0</p>
+            <p class="muted">Decadenza dell'accertamento, riscossione ed eventuale prescrizione secondo il medesimo motore della gestionale desktop</p>
             <div class="tool-subcard">
               <strong>1. Tributo e decadenza</strong>
               <label>Tributo<select id="taxType" class="tool-input"><option>IMU</option><option>TARI</option><option>TASI</option><option>ICP/CANONE (verificare disciplina propria)</option><option>ALTRO TRIBUTO LOCALE</option></select></label>
@@ -393,7 +432,7 @@
 
   <div id="settingsModal" class="modal hidden">
     <div class="modal-sheet compact-sheet">
-      <div class="modal-top"><button id="closeSettings" class="back-button" type="button" aria-label="Chiudi impostazioni">‹</button><div><div class="eyebrow dark">COMPANION V21.0.0</div><h2>Sincronizzazione e privacy</h2></div></div>
+      <div class="modal-top"><button id="closeSettings" class="back-button" type="button" aria-label="Chiudi impostazioni">‹</button><div><div class="eyebrow dark">COMPANION</div><h2>Sincronizzazione e privacy</h2></div></div>
       <div class="detail-section">
         <h3>Modifiche da riportare al PC</h3>
         <p id="pendingActionsInfo" class="muted"></p>
@@ -406,7 +445,7 @@
       </div>
       <div class="detail-section">
         <h3>PIN di accesso iPhone</h3>
-        <p class="muted">PIN di 4 cifre richiesto all'apertura della Companion. È una protezione aggiuntiva al codice dell'iPhone, non sostituisce la sicurezza del dispositivo.</p>
+        <p class="muted">PIN di 4 cifre richiesto all'apertura dell’applicazione. È una protezione aggiuntiva al codice dell'iPhone, non sostituisce la sicurezza del dispositivo.</p>
         <button id="changeAccessPin" class="secondary-button" type="button">Imposta o modifica PIN di accesso</button>
       </div>
       <div class="detail-section">
@@ -421,7 +460,7 @@
       </div>
       <div class="detail-section">
         <h3>Gestione dati sul dispositivo</h3>
-        <p class="muted">Accesso protetto con PIN locale quando configurato. I dati conservati in questa Companion sono cifrati con AES-256-GCM tramite una chiave locale del dispositivo. Chi può usare questo browser può consultare l'archivio. I file esportati .scmobile, .scmr e .scl non sono cifrati: conservarli in modo riservato.</p>
+        <p class="muted">Accesso protetto con PIN locale quando configurato. I dati conservati in questa applicazione sono cifrati con AES-256-GCM tramite una chiave locale del dispositivo. Chi può usare questo browser può consultare l'archivio. I file esportati .scmobile, .scmr e .scl non sono cifrati: conservarli in modo riservato.</p>
         <button id="clearLocalArchive" class="secondary-button">Elimina solo archivio importato</button>
         <button id="clearAllLocalData" class="danger-button" type="button">Elimina tutti i dati locali</button>
       </div>
@@ -432,7 +471,7 @@
     <div id="checklistComposerModal" class="modal hidden">
     <div class="modal-sheet compact-sheet checklist-composer-sheet">
       <div class="modal-top"><button id="closeChecklistComposer" class="back-button" type="button" aria-label="Chiudi checklist">‹</button><div><div class="eyebrow dark">CHECKLIST RAPIDA</div><h2>Incolla elenco</h2></div></div>
-      <p class="muted">Puoi incollare una checklist scritta anche con ChatGPT. Ogni riga diventa una voce spuntabile. Se una riga contiene una data o un orario, il Companion li riconosce automaticamente.</p>
+      <p class="muted">Puoi incollare una checklist scritta anche con ChatGPT. Ogni riga diventa una voce spuntabile. Se una riga contiene una data o un orario, il programma li riconosce automaticamente.</p>
       <label>Titolo checklist<input id="checklistComposerTitle" type="text" placeholder="Es. Adempimenti udienza / documenti da preparare"></label>
       <div class="two-cols"><label>Data di riferimento<input id="checklistComposerDate" type="date"></label><label>Priorità<select id="checklistComposerPriority"><option>BASSA</option><option selected>MEDIA</option><option>ALTA</option><option>URGENTE</option></select></label></div>
       <label>Assistito o codice pratica (facoltativo)<input id="checklistComposerPractice" type="text" placeholder="Es. Rossi Mario / RGNR 1234/2026"></label>
@@ -444,23 +483,24 @@
 
 <div id="undoToast" class="undo-toast hidden"><span>Checklist aggiornata</span><button id="undoAction" type="button">Annulla</button></div>
 
-  <script src="companion-version.js?v=21.0.0"></script>
-  <script src="companion-core.js?v=21.0.0"></script>
-  <script src="planner-batch-mobile.js?v=21.0.0"></script>
-  <script src="companion-vault.js?v=21.0.0"></script>
-  <script src="companion-storage.js?v=21.0.0"></script>
-  <script src="app.js?v=21.0.0"></script>
-  <script src="app-calendar.js?v=21.0.0-home1"></script>
-  <script src="app-planner.js?v=21.0.0"></script>
-  <script src="app-workflows.js?v=21.0.0"></script>
-  <script src="app-calculators.js?v=21.0.0"></script>
-  <script src="app-actions.js?v=21.0.0"></script>
-  <script src="app-details.js?v=21.0.0"></script>
-  <script src="app-privacy.js?v=21.0.0"></script>
-  <script src="app-scadenze.js?v=21.0.0"></script>
-  <script src="companion-access.js?v=21.0.0"></script>
-  <script src="studio-core.js?v=21.0.0"></script>
-  <script src="studio.js?v=21.0.0-home1"></script>
-  <script src="app-bootstrap.js?v=21.0.0"></script>
+  <script src="companion-version.js?v=studiocosta-2027-companion"></script>
+  <script src="companion-core.js?v=studiocosta-2027-companion"></script>
+  <script src="planner-batch-mobile.js?v=studiocosta-2027-companion"></script>
+  <script src="companion-vault.js?v=studiocosta-2027-companion"></script>
+  <script src="companion-storage.js?v=studiocosta-2027-companion"></script>
+  <script src="app.js?v=studiocosta-2027-companion"></script>
+  <script src="app-calendar.js?v=studiocosta-2027-companion"></script>
+  <script src="app-planner.js?v=studiocosta-2027-companion"></script>
+  <script src="app-workflows.js?v=studiocosta-2027-companion"></script>
+  <script src="app-calculators.js?v=studiocosta-2027-companion"></script>
+  <script src="app-actions.js?v=studiocosta-2027-companion"></script>
+  <script src="app-details.js?v=studiocosta-2027-companion"></script>
+  <script src="app-privacy.js?v=studiocosta-2027-companion"></script>
+  <script src="app-scadenze.js?v=studiocosta-2027-companion"></script>
+  <script src="companion-access.js?v=studiocosta-2027-companion"></script>
+  <script src="companion-assistant-core.js?v=studiocosta-2027-companion"></script>
+  <script src="companion-assistant-ui.js?v=studiocosta-2027-companion"></script>
+  <script src="costa365.js?v=2141"></script>
+  <script src="app-bootstrap.js?v=studiocosta-2027-companion"></script>
 </body>
 </html>

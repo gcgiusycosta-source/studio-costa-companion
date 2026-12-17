@@ -16,7 +16,8 @@ function plannerTasksForDay(day,all){
   const targets=plannerTargetMap();
   const entries=all.filter(e=>e.source_type==='TASK'&&e.event_date===day).map(e=>({
     id:String(e.source_id),title:e.title||'Attività',deadline:Boolean(e.legal_deadline)||/SCADEN/.test(String(e.category||'').toUpperCase()),
-    date:day,target_time:targets.get(String(e.source_id))?.target_time||e.start_time||'',
+    date:day,target_time:e.planning_time?e.start_time:targets.get(String(e.source_id))?.target_time||e.start_time||'',
+    planning_time:e.planning_time, planning_override:e.planning_override || '',
     original_date:e.event_date,base_updated_at:e.updated_at||'',category:e.category||''
   }));
   const found=new Set(entries.map(e=>e.id));
@@ -174,7 +175,7 @@ function mobilePlannerSegments(day,events){
   const pendingBusy=pendingMobileActions.filter(a=>a.action_type==='planner_work_sessions').flatMap(a=>(a.slots||[]).filter(slot=>slot[0]===day).map(([d,from,to])=>({start_time:mobilePlannerTime(from),end_time:mobilePlannerTime(to)})));
   const checklistSlots=(snapshot?.plannerChecklistSessions||[]).filter(s=>s.plan_date===day);
   const travel=(computed?.busy||[]).filter(x=>x.source==='Trasferimento udienza').map(x=>({start_time:x.start_time,end_time:x.end_time}));
-  const baseline=computed ? computed.busy.filter(e=>e.source!=='Blocco personale'&&e.source!=='Checklist pianificata') : events.filter(e=>e.event_date===day&&e.start_time);
+  const baseline=computed ? computed.busy.filter(e=>e.source!=='Blocco personale'&&e.source!=='Checklist pianificata') : events.filter(e=>e.event_date===day&&e.start_time&&!e.planning_time);
   const busy=[...baseline,...(computed?[]:travel),...blocks,...pendingBusy,...checklistSlots].map(e=>[mobilePlannerMinutes(e.start_time),mobilePlannerMinutes(e.end_time)]).filter(r=>r[0]!==null).map(r=>[r[0],r[1]===null?Math.min(r[0]+60,1440):r[1]]).filter(r=>r[1]>r[0]);
   const merged=mobilePlannerMerge(busy),available=[];
   for(const [a,b,preferred] of ranges){let cursor=a;for(const [x,y] of merged){if(y<=cursor||x>=b)continue;if(x>cursor)available.push([cursor,Math.min(x,b),preferred]);cursor=Math.max(cursor,Math.min(y,b));if(cursor>=b)break;}if(cursor<b)available.push([cursor,b,preferred]);}
@@ -326,6 +327,7 @@ function companionDayRows(day,all){
   }
   // Il profilo calcolato può integrare trasferimenti o sessioni non presenti negli eventi.
   for(const e of (info.computedBusy||[]).filter(e=>!e.private&&e.source!=='Checklist pianificata')){
+    if(rows.some(x=>x.planning_time&&e.source_id!=null&&String(x.source_id)===String(e.source_id)&&x.source_type===e.source_type))continue;
     if(rows.some(x=>x.start_time===e.start_time&&x.end_time===e.end_time&&(x.title===e.label||(e.source_id!=null&&String(x.source_id)===String(e.source_id)&&x.source_type===e.source_type))))continue;
     add({key:['COMPUTED',e.source,e.source_id,e.label,e.start_time,e.end_time].join('|'),title:e.label||e.source||'Impegno',start_time:e.start_time,end_time:e.end_time,kind:e.source||'ATTIVITÀ',practice_id:e.practice_id});
   }
@@ -454,6 +456,16 @@ function editMobilePlannerTarget(taskId,day,all){
   document.getElementById('plannerTargetSave').onclick=async()=>{
     const hour=document.getElementById('plannerTargetClock').value;
     const planDay=task.original_date?'':(document.getElementById('plannerTargetDate')?.value||'');
+    if(task.planning_time){
+      if(!/^\d{2}:\d{2}$/.test(hour)){alert('Indica l’ora organizzativa.');return;}
+      for(const old of pendingMobileActions.filter(a=>a.action_type==='deadline_planning_time'&&String(a.task_id)===String(taskId))){
+        await storeDelete('pending_mobile_actions',old.action_id);
+        pendingMobileActions=pendingMobileActions.filter(a=>a.action_id!==old.action_id);
+      }
+      await queueMobileAction({action_type:'deadline_planning_time',task_id:taskId,target_id:taskId,
+        due_date:task.original_date,target_time:hour,base_planning_override:task.planning_override,base_updated_at:task.base_updated_at});
+      overlay.remove();renderAll();return;
+    }
     if(!task.original_date&&!planDay){alert('Seleziona prima la data in cui vuoi svolgere questa attività.');return;}
     for(const old of pendingMobileActions.filter(a=>a.action_type==='planner_target_time'&&String(a.task_id||a.target_id)===String(taskId))){
       await storeDelete('pending_mobile_actions',old.action_id);

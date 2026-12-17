@@ -1,12 +1,12 @@
 {
-  "name": "Studio Costa · Companion Studio",
-  "short_name": "Costa Studio",
-  "description": "Agenda, priorità, quaderni e progetti personali con i dati QT20, su iPhone e iPad",
+  "name": "Studio Legale Costa",
+  "short_name": "Studio Legale Costa",
+  "description": "Agenda e consultazione dello Studio Legale Costa su iPhone e iPad",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#f6f3ee",
-  "theme_color": "#f6f3ee",
+  "background_color": "#f5f3ee",
+  "theme_color": "#f5f3ee",
   "icons": [
     {
       "src": "icon-192.png",

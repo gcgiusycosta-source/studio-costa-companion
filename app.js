@@ -46,7 +46,7 @@ function companionNetworkStatus(){
   const node=$("networkStatus");
   if(!node)return;
   const online=navigator.onLine;
-  node.textContent=online?"Connesso":"Offline";
+  node.textContent=online?"Rete attiva":"Offline";
   node.classList.toggle("is-offline",!online);
 }
 async function ensureOfflineShell(){
@@ -299,17 +299,35 @@ function companionClock(value){
   const text=String(value||'').trim(),match=/^(\d{1,2})[:.](\d{2})(?::\d{2})?$/.exec(text);
   return match&&Number(match[1])<24&&Number(match[2])<60?match[1].padStart(2,'0')+':'+match[2]:text;
 }
-function normalizeCalendarItem(item,sourceType){
+function calendarLookup(){
+  const statuses=new Map(), planning=new Map(), steps=new Map();
+  for(const action of pendingMobileActions){
+    const id=String(action.task_id??action.target_id);
+    if(["task_status","complete_task","reopen_task"].includes(action.action_type))statuses.set(id,action);
+    if(action.action_type==="deadline_planning_time")planning.set(id+"|"+action.due_date,action);
+  }
+  for(const row of snapshot?.scadenze?.deadline_rows||[]){
+    const id=String(row.task_id);
+    if(!steps.has(id))steps.set(id,row.kind);
+  }
+  return {statuses,planning,steps};
+}
+
+function normalizeCalendarItem(item,sourceType,lookup=calendarLookup()){
   const eventDate=isoDate(item.event_date||item.date||item.due_date||item.deadline_date||item.start_date||item.data);
   const category=(item.category||item.type||item.kind||(sourceType==="DEADLINE"?"SCADENZA":sourceType==="TASK"?"ATTIVITA":"IMPEGNO")).toString().toUpperCase();
   const taskId=item.source_id??item.task_id??item.id;
-  const pendingTask=["TASK","DEADLINE"].includes(item.source_type||sourceType)&&[...pendingMobileActions].reverse().find(a=>["task_status","complete_task","reopen_task"].includes(a.action_type)&&String(a.task_id??a.target_id)===String(taskId));
+  const id=String(taskId);
+  const isTask=["TASK","DEADLINE"].includes(item.source_type||sourceType);
+  const pendingTask=isTask&&lookup.statuses.get(id);
+  const pendingPlanning=item.planning_time&&lookup.planning.get(id+"|"+eventDate);
+  const planningTime = pendingPlanning?.target_time || item.planning_time;
   return {
     ...item,
-    deadline_step_kind:(snapshot?.scadenze?.deadline_rows||[]).find(r=>String(r.task_id)===String(taskId)&&['TASK','DEADLINE'].includes(item.source_type||sourceType))?.kind||'',
+    deadline_step_kind:(isTask&&lookup.steps.get(id))||'',
     event_date:eventDate,
-    start_time:companionClock(item.start_time||item.time||item.ora||""),
-    end_time:companionClock(item.end_time||""),
+    start_time:companionClock(planningTime||item.start_time||item.time||item.ora||""),
+    end_time:companionClock(planningTime && planningTime!==item.start_time ? "" : item.end_time||""),
     title:item.title||item.name||item.description||item.oggetto||(category==="SCADENZA"?"Scadenza":"Attività"),
     category,
     source_type:item.source_type||sourceType,
@@ -319,18 +337,23 @@ function normalizeCalendarItem(item,sourceType){
 }
 
 function calendarItems(){
+  const lookup=calendarLookup();
   const raw=[
-    ...(snapshot?.events||[]).map(i=>normalizeCalendarItem(i,i.source_type||"EVENT")),
-    ...(snapshot?.tasks||[]).map(i=>normalizeCalendarItem(i,"TASK")),
-    ...(snapshot?.deadlines||[]).map(i=>normalizeCalendarItem(i,"DEADLINE")),
+    ...(snapshot?.events||[]).map(i=>normalizeCalendarItem(i,i.source_type||"EVENT",lookup)),
+    ...(snapshot?.tasks||[]).map(i=>normalizeCalendarItem(i,"TASK",lookup)),
+    ...(snapshot?.deadlines||[]).map(i=>normalizeCalendarItem(i,"DEADLINE",lookup)),
     ...localTasks.filter(i=>!["ELIMINATA","COMPLETATA"].includes(String(i.status||"").toUpperCase())).map(i=>
-      normalizeCalendarItem({...i,category:i.category||"ATTIVITÀ",source_type:"LOCAL",event_date:i.date,start_time:i.start_time,end_time:i.end_time},"LOCAL")
+      normalizeCalendarItem({...i,category:i.category||"ATTIVITÀ",source_type:"LOCAL",event_date:i.date,start_time:i.start_time,end_time:i.end_time},"LOCAL",lookup)
     )
   ].filter(i=>i.event_date).filter(i=>{
     const st=String(i.status||"").toUpperCase().replaceAll("_"," ");
-    if(i.source_type==="TASK"||i.source_type==="DEADLINE")return !["ANNULLATA","CANCELLATA","COMPLETATA","COMPLETATO","DEPOSITATA"].includes(st);
+    if(i.source_type==="TASK"||i.source_type==="DEADLINE")return !["ANNULLATA","ANNULLATO","CANCELLATA","CANCELLATO","COMPLETATA","COMPLETATO","DEPOSITATA","DEPOSITATO","ARCHIVIATA","ARCHIVIATO","CHIUSA","CHIUSO"].includes(st);
     return !["ANNULLATA","CANCELLATA"].includes(st);
   });
+  if(window.Costa365?.events){
+    const today=costaClock().day;
+    return [...raw.filter(i=>i.event_date<today||i.source_type==='LOCAL'),...Costa365.events];
+  }
   const seen=new Set();
   return raw.filter(i=>{
     const key=[i.source_type,i.uid||i.source_id||i.task_id||i.id||"",i.event_date,i.start_time||"",i.title||"",i.practice_id||""].join("|");
@@ -363,7 +386,7 @@ function showApp(){
   $("pairScreen")?.classList.add("hidden");
   $("emptyScreen")?.classList.add("hidden");
   $("app")?.classList.remove("hidden");
-  const syncText=snapshot.generated_at?`Ultimo file QT20: ${fmtDateTime(snapshot.generated_at)}`:"Spazio personale · importa QT20 da Scambio e backup";
+  const syncText=`Ultimo aggiornamento importato: ${fmtDateTime(snapshot.generated_at)}`;
   if($("syncStatus"))$("syncStatus").textContent=syncText;
   if($("headerSync"))$("headerSync").textContent=fmtDateTime(snapshot.generated_at);
   if($("agendaDate"))$("agendaDate").value=plannerLocalToday();
@@ -382,9 +405,10 @@ function switchView(target){
   document.querySelectorAll(".view").forEach(v=>v.classList.toggle("hidden",v.id!==target));
   document.querySelectorAll(".bottom-nav button").forEach(b=>{const active=b.dataset.target===target;b.classList.toggle("active",active);if(active)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current")});
   document.querySelectorAll("[data-top-target]").forEach(b=>b.classList.toggle("active",b.dataset.topTarget===target));
-  const titles={scadenzeView:"Scadenze",homeView:"Home",hearingsView:"Udienze",agendaView:"Agenda",plannerView:"Planner",checklistsView:"Checklist",practicesView:"Pratiche",toolsView:"Strumenti",searchView:"Ricerca"};
-  if($("pageTitle"))$("pageTitle").textContent=titles[target]||"Studio Costa";
+  const titles={assistantView:"Assistente Digitale",scadenzeView:"Scadenze",homeView:"Home",hearingsView:"Udienze",agendaView:"Agenda",plannerView:"Agenda",checklistsView:"Checklist",practicesView:"Pratiche",toolsView:"Strumenti",searchView:"Ricerca"};
+  if($("pageTitle"))$("pageTitle").textContent=titles[target]||"Studio Legale Costa";
   if(target==="homeView")renderHome();
+  if(target==="assistantView")renderCompanionAssistant();
   if(target==="scadenzeView")renderScadenze();
   if(target==="hearingsView")renderHearings();
   if(target==="agendaView")renderAgenda();
